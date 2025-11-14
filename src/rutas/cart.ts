@@ -4,7 +4,7 @@ import {ObjectId} from "mongodb";
 import { getDB } from "../mongo";
 import { products } from "../rutas/productos"
 import { verifyToken, AuthRequest } from "../middlewares/verifyToken";
-import { JwtPayload } from "jsonwebtoken";
+import {users} from "../rutas/auth"
 
 dotenv.config();
 const router = Router();
@@ -22,12 +22,21 @@ type carts= {
 }
 
 const coleccionCarrito= ()=> getDB().collection<carts>("CarritoMana");
-const collectionProductos = ()=> getDB().collection<products>("ProductsMana")
+const collectionProductos = ()=> getDB().collection<products>("ProductsMana");
+const coleccion= ()=> getDB().collection<users>("UserMana");
 
 //FUNCION PUT CARRO
-router.put("/cart/add",verifyToken, async(req:AuthRequest, res)=>{
+router.put("/add",verifyToken, async(req:AuthRequest, res)=>{
   try{
         const {productid,quantity} = req.body as Items;
+
+        if (!productid || !quantity) {
+            return res.status(400).json({ message: "Falta un campo" });
+        }
+
+        if (typeof quantity !== "number" || quantity <= 0) {
+            return res.status(400).json({ message: "La cantidad no es valida" });
+        }
 
         const product = await collectionProductos().findOne({ _id: new ObjectId(productid) });
        
@@ -36,20 +45,17 @@ router.put("/cart/add",verifyToken, async(req:AuthRequest, res)=>{
         }
 
         if (product.stock < quantity) {
-            return res.status(404).json({ message: "No hay stock suficiente" });
+            return res.status(400).json({ message: "No hay stock suficiente" });
         }
 
-        const userId = req.user?.id
-
-        // console.log(userId)
+        const userUsername = req.user
+        const _user= await coleccion().findOne({username: userUsername});
+        const userId=_user?._id;
 
         if (!userId) {
             return res.status(401).json({ message: "Token inválido" });
         }
     
-        // Ver si existe un carrito con el id del usuario (jwt, header Auth)
-        // Si existe, actualizas el carrito
-        // Si no existe el carrrito, creas uno nuevo
     
         const carrito = await coleccionCarrito().findOne({
             userId: new ObjectId(userId)
@@ -88,7 +94,27 @@ router.put("/cart/add",verifyToken, async(req:AuthRequest, res)=>{
 
 });
 
+//FUNCION GET CARRO
+router.get("/", verifyToken, async(req:AuthRequest,res)=>{
+    try{
+        const userUsername = req.user;
+        const _user= await coleccion().findOne({username: userUsername});
+        const userId=_user?._id;
 
+        if (!userId) {
+            return res.status(401).json({ message: "Token inválido" });
+        }
+
+        const carrito= await coleccionCarrito().findOne({userId: new ObjectId(userId) });
+        if (!carrito) {
+            return res.status(401).json({ message: "Carro no existente" });
+        }
+        res.status(200).json({carrito});
+    
+    }catch(err){
+        res.status(500).json({message: err})
+    }
+});
 
 
 

@@ -23,19 +23,27 @@ type users= {
 
 
 const coleccion= ()=> getDB().collection<users>("UserMana");
-// let productos: products[]=[];
+
 
 //FUNCION REGISTER
-router.post("/auth/register", async(req,res)=>{
+router.post("/register", async(req,res)=>{
     try{
 
     const {username, email, passwordHash}= req.body as users;
+   
+    if (!username || !email || !passwordHash) {
+        return res.status(400).json({ message: "Alguno de los campos esta incompleto" });
+    }
 
-    const Users= await coleccion();
+    if ( typeof username !== "string" ||typeof email !== "string" ||typeof passwordHash !== "string") {
+        return res.status(400).json({ message: "Alguno de los campos es incorrecto" });
+    }
+
+    const Users= coleccion();
     const existing= await Users.findOne({email});
 
     if(existing){
-        return res.status(404).json({mesagge:"Ya existe un usuario con ese mail :("})
+        return res.status(409).json({mesagge:"Ya existe un usuario con ese mail :("})
     };
 
     const passToEncripta= await bcrypt.hash(passwordHash,10);
@@ -50,12 +58,16 @@ catch(err){
 });
 
 //FUNCION LOGIN
-router.post("/auth/login", async(req,res) =>{
+router.post("/login", async(req,res) =>{
 try{
 
     const {email, passwordHash}= req.body as users;
-    const Users= await coleccion();
 
+    if (!email || !passwordHash) {
+        return res.status(400).json({ message: "Missing email or password" });
+    }
+
+    const Users= coleccion();
     const user= await Users.findOne({email});
 
     if(!user){
@@ -76,7 +88,9 @@ catch(err){
 }
 });
 
-
+export{
+    users
+}
 
 
 

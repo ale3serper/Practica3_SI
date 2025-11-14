@@ -6,12 +6,9 @@ dotenv.config();
 
 const SECRET= process.env.SECRET;
 
-type JwtPayload = {
-    id: string;
-}
 
 export interface AuthRequest extends Request{
-    user?: JwtPayload
+    user?: string|jwt.JwtPayload; 
 };
 
 
@@ -29,7 +26,7 @@ export const verifyToken=(req: AuthRequest, res: Response, next: NextFunction)=>
     if(err){
         return res.status(401).json({message: "Token no valido womp womp"})
     }
-    req.user = decoded as JwtPayload;
+    req.user = decoded;
     next();
     })
 }
